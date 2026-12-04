@@ -9,21 +9,31 @@ import { useToast } from "@/lib/toastContext";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { setUser } = useStore();
+  const { signupWithFirebase } = useStore();
   const toast = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
-    setUser((prev) => ({
-      ...prev,
-      name: name || "Candidate",
-      email: email || "demo@example.com"
-    }));
-    toast.success(`Welcome to Ascend, ${name || "Candidate"}!`);
-    router.push("/onboarding");
+    setLoading(true);
+    setErrorMsg("");
+
+    try {
+      await signupWithFirebase(name || "Candidate", email, password);
+      toast.success(`Welcome to Ascend, ${name || "Candidate"}!`);
+      router.push("/onboarding");
+    } catch (err) {
+      console.error("Signup error:", err);
+      const msg = err.message || "Could not create account. Please try again.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -35,6 +45,12 @@ export default function SignupPage() {
         <h2 className="text-2xl font-extrabold text-[#1E1E1E]">Join Ascend</h2>
         <p className="text-xs text-[#8A8A8A]">Adaptive AI coaching & live peer leagues for technical interview prep.</p>
       </div>
+
+      {errorMsg && (
+        <div className="bg-[#FFEBE6] border border-[#FF6B4A]/30 text-[#FF6B4A] text-xs font-semibold p-3 rounded-xl">
+          {errorMsg}
+        </div>
+      )}
 
       <form onSubmit={handleSignup} className="space-y-4">
         <div>
@@ -75,9 +91,10 @@ export default function SignupPage() {
 
         <button
           type="submit"
-          className="w-full bg-[#1E1E1E] hover:bg-[#333333] text-white font-bold text-sm py-3.5 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:scale-[1.02] transition-all"
+          disabled={loading}
+          className="w-full bg-[#1E1E1E] hover:bg-[#333333] text-white font-bold text-sm py-3.5 rounded-2xl flex items-center justify-center gap-2 shadow-md hover:scale-[1.02] transition-all disabled:opacity-50"
         >
-          <span>Choose Track & Onboard</span>
+          <span>{loading ? "Creating Account..." : "Choose Track & Onboard"}</span>
           <ArrowRight className="w-4 h-4 text-[#F6D67A]" />
         </button>
       </form>

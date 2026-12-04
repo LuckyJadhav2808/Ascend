@@ -778,21 +778,17 @@ export function StoreProvider({ children }) {
         return u;
       }
     } catch (err) {
-      console.warn("Firebase signup notice:", err.message);
-      try {
-        const userSnap = await getDoc(doc(db, "users", stableId));
-        if (userSnap.exists()) {
-          const existingData = userSnap.data();
-          const mergedUser = { ...newUserObj, ...existingData };
-          setUser((prev) => ({ ...prev, ...mergedUser }));
-          if (existingData.skillGraph && existingData.skillGraph.nodes?.length > 0) setSkillGraph(existingData.skillGraph);
-          return mergedUser;
-        } else {
-          await setDoc(doc(db, "users", stableId), newUserObj, { merge: true });
-        }
-      } catch (_) { }
-      setUser((prev) => ({ ...prev, ...newUserObj }));
-      return newUserObj;
+      console.warn("Firebase signup error:", err.code || err.message);
+      if (err.code === "auth/email-already-in-use") {
+        throw new Error("An account with this email already exists. Please sign in instead.");
+      }
+      if (err.code === "auth/weak-password") {
+        throw new Error("Password should be at least 6 characters.");
+      }
+      if (err.code === "auth/invalid-email") {
+        throw new Error("Please enter a valid email address.");
+      }
+      throw new Error(err.message || "Could not create account. Please try again.");
     }
   };
 
@@ -801,17 +797,8 @@ export function StoreProvider({ children }) {
       const result = await signInWithPopup(auth, googleProvider);
       return result.user;
     } catch (err) {
-      console.warn("Google sign in notice:", err.message);
-      const stableId = stableFallbackUid("candidate@gmail.com");
-      const googleUser = {
-        userId: stableId,
-        name: "Google Candidate",
-        email: "candidate@gmail.com",
-        xp: 0,
-        streak: { current: 1, longest: 1, lastActiveDate: new Date().toISOString() }
-      };
-      setUser((prev) => ({ ...prev, ...googleUser }));
-      return googleUser;
+      console.warn("Google sign in error:", err.code || err.message);
+      throw new Error(err.message || "Google sign in failed. Please try again.");
     }
   };
 
@@ -820,17 +807,8 @@ export function StoreProvider({ children }) {
       const result = await signInWithPopup(auth, githubProvider);
       return result.user;
     } catch (err) {
-      console.warn("GitHub sign in notice:", err.message);
-      const stableId = stableFallbackUid("candidate@github.com");
-      const githubUser = {
-        userId: stableId,
-        name: "GitHub Candidate",
-        email: "candidate@github.com",
-        xp: 0,
-        streak: { current: 1, longest: 1, lastActiveDate: new Date().toISOString() }
-      };
-      setUser((prev) => ({ ...prev, ...githubUser }));
-      return githubUser;
+      console.warn("GitHub sign in error:", err.code || err.message);
+      throw new Error(err.message || "GitHub sign in failed. Please try again.");
     }
   };
 
